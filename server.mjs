@@ -1,15 +1,22 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
-const root = process.cwd();
-const envText = await readFile(resolve(root, '.env.local'), 'utf8');
-const env = Object.fromEntries(envText.split(/\r?\n/).filter(x => x.includes('=')).map(x => { const i=x.indexOf('='); return [x.slice(0,i).trim(),x.slice(i+1).trim()]; }));
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('.', import.meta.url)).replace(/[\\/]$/, '');
+let envText = '';
+try { envText = await readFile(resolve(root, '.env.local'), 'utf8'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+const local = Object.fromEntries(envText.split(/\r?\n/).filter(x => x.includes('=') && !x.trim().startsWith('#')).map(x => { const i=x.indexOf('='); return [x.slice(0,i).trim(),x.slice(i+1).trim()]; }));
+const defaults = JSON.parse(await readFile(resolve(root, 'public-config.json'), 'utf8'));
+const config = {
+  url: process.env.NEXT_PUBLIC_SUPABASE_URL || local.NEXT_PUBLIC_SUPABASE_URL || defaults.url,
+  key: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || local.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || defaults.key
+};
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     let pathname = decodeURIComponent(url.pathname);
-    if (pathname === '/config.json') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ url: env.NEXT_PUBLIC_SUPABASE_URL, key: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY })); return; }
+    if (pathname === '/config.json') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(config)); return; }
     const redirects = { '/index.html': '/', '/support.html': '/support', '/inbox.html': '/admin', '/support/': '/support', '/admin/': '/admin' };
     if (redirects[pathname]) { res.writeHead(308, { Location: redirects[pathname] + url.search }); res.end(); return; }
     const routes = { '/support': '/support.html', '/admin': '/inbox.html' };
@@ -23,4 +30,6 @@ const server = http.createServer(async (req, res) => {
     res.end(data);
   } catch { res.writeHead(404); res.end('Not found'); }
 });
-server.listen(3000, '127.0.0.1', () => console.log('Local: http://localhost:3000'));
+const port = Number(process.env.PORT || 3000);
+const host = process.env.HOST || '0.0.0.0';
+server.listen(port, host, () => console.log(`Listening on http://${host}:${server.address().port}`));

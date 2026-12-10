@@ -1,5 +1,11 @@
 # Northbridge support — local testing
 
+## Hostinger GitHub deployment
+
+Use build command `npm run build`, start command `npm start`, and project root `.`. The server uses Hostinger's `PORT` and binds to `0.0.0.0`. Startup does not need build dependencies or `.env.local`.
+
+`public-config.json` contains only the browser-safe Supabase URL and publishable key. Hostinger environment variables `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` override these defaults. Private credentials remain excluded from Git and HTTP responses. Run `node scripts/test-hosting.mjs` to verify production-style startup.
+
 The local website now uses the hosted Supabase project for real accounts and persistent chat. GitHub has not been updated.
 
 ## Run
