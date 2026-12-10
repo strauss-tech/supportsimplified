@@ -8,6 +8,12 @@ coverage/
 .DS_Store
 .codex/
 .agents/
+.test-users.json
+.test-*.sql
+.admin-setup.txt
+supabase/.temp/
+support-home-backup.*
+assets/supabase.js
 # Unused photographs from the earlier local reference review.
 assets/atm.jpg
 assets/cash-access.webp
@@ -19,3 +25,5 @@ assets/phone.webp
 assets/port.jpg
 assets/retail.jpg
 assets/warehouse.jpg
+
+Northbridge-Hostinger.zip

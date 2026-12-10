@@ -1,0 +1,12 @@
+import { createClient } from '@supabase/supabase-js';
+import { randomBytes } from 'node:crypto';
+import { writeFile } from 'node:fs/promises';
+const config=await fetch('http://127.0.0.1:3000/config.json').then(r=>r.json());
+const client=createClient(config.url,config.key,{auth:{persistSession:false,autoRefreshToken:false}});
+const email='pstrauss3826@gmail.com',password=randomBytes(24).toString('base64url')+'Aa1!';
+const {data,error}=await client.auth.signUp({email,password});
+if(error)throw error;
+if(!data.session||!data.user?.identities?.length)throw Error('Account already exists or signup did not produce a session. No credentials were changed.');
+await writeFile('.admin-setup.txt','Admin URL: http://127.0.0.1:3000/admin\nEmail: '+email+'\nTemporary password: '+password+'\nUse Change password after signing in.\n',{mode:0o600});
+console.log('Admin account created. User ID: '+data.user.id+'. Password saved locally; not printed.');
+await client.auth.signOut();

@@ -1,32 +1,129 @@
-// UI-only transport. No credentials, messages or account data are persisted.
-const $=(s)=>document.querySelector(s);
-const team=document.body.dataset.view==='team';
+import { db, user, staff, ensureCustomer, loadChats } from './backend.js';
+const $=s=>document.querySelector(s), team=document.body.dataset.view==='team';
 const embedded=new URLSearchParams(location.search).has('widget');
 document.body.classList.toggle('widget',embedded);document.body.classList.toggle('team',team);
-const icon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-8 8H5l-3 3v-11a9 9 0 0 1 18 0Z"/><path d="M7 11h8M7 15h5"/></svg>';
-const sendIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 14-8-4 16-4-6-6-2Z M11 14l8-10"/></svg>';
-const ownId=crypto.randomUUID();
-const conversations=new Map();
-let selected=ownId,filter='open';
-const guest={id:ownId,name:'Guest customer',status:'open',messages:[]};
-if(!team)conversations.set(ownId,guest);
-const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('northbridge-ui-preview'):null;
-const notify=data=>channel?.postMessage(data);
-function current(){return conversations.get(selected)}
-$('#chat-app').innerHTML=`<div class="masthead"><a class="wordmark" href="/" target="_top"><span></span>NORTHBRIDGE</a><a class="back-link" href="/" target="_top">Back to website</a></div><div class="page-wrap"><div class="preview-bar"><span>Interface preview · messages stay in memory</span><a href="${team?'/support':'/admin'}" target="_blank" rel="noopener">${team?'Open customer preview':'Open team inbox preview'}</a></div><div class="workspace"><aside class="sidebar"><div class="section-label">${team?'Team workspace':'Customer care'}</div><h1>${team?'Inbox':'A little help.<br>A clearer journey.'}</h1>${team?'<input class="inbox-search" aria-label="Search conversations" placeholder="Search conversations"><div class="inbox-tabs"><button data-filter="open" class="active">Open</button><button data-filter="resolved">Resolved</button></div><div class="conversation-list"></div>':'<p>Speak directly with our support team about your shipment.</p><div class="support-identity"><div class="avatar">N</div><div class="identity-text"><strong>Northbridge support</strong><span>People, here to help</span></div></div><p>No account needed to start.<br>Just tell us what happened.</p>'}<div class="sidebar-bottom">${team?'<strong>Team inbox preview</strong>Open the customer preview in another tab to try a conversation. No live customer data is connected.':'<strong>Pick up where you left off.</strong>Create an account after your chat to keep your conversation in one place.<br><button data-account="signup">Save my conversation</button>'}</div></aside><section class="chat-pane" aria-label="Support conversation"><div class="conversation-head">${team?'<button class="mobile-list-back" aria-label="Back to inbox">‹</button>':''}<div class="avatar">N</div><div><h2 id="conversation-title">${team?'Select a conversation':'Northbridge support'}</h2><p id="conversation-status">${team?'Your customer conversations appear here':'A conversation with our team'}</p></div><div class="head-action">${team?'<button class="outline-btn" id="resolve" disabled>Mark resolved</button>':'<button class="outline-btn" data-account="signin">Sign in</button>'}</div></div><div class="messages" role="log" aria-label="Messages" aria-live="polite"></div><div class="composer-area"><form class="composer"><label for="message-input" hidden>Message</label><textarea id="message-input" aria-label="Message" rows="1" maxlength="4000" placeholder="${team?'Reply to the customer…':'Write your message…'}"></textarea><button class="send-button" type="submit" aria-label="Send message" disabled>${sendIcon}</button></form><div class="composer-help"><span>${team?'Replies appear in the customer preview.':'Please avoid sharing passwords or payment details.'}</span><span>Enter to send</span></div></div><section class="account-overlay" aria-label="Account" hidden></section></section></div></div>`;
-function renderList(){if(!team)return;const query=$('.inbox-search').value.toLowerCase();const list=$('.conversation-list');list.replaceChildren();const items=[...conversations.values()].filter(c=>c.status===filter&&c.name.toLowerCase().includes(query));for(const c of items){const button=document.createElement('button');button.className='conversation-item'+(c.id===selected?' selected':'');const title=document.createElement('strong');title.textContent=c.name;const snippet=document.createElement('span');snippet.textContent=c.messages.at(-1)?.text||'New conversation';const meta=document.createElement('small');meta.textContent=c.status==='resolved'?'Resolved':c.messages.at(-1)?.role==='customer'?'Awaiting your reply':'Reply sent';button.append(title,snippet,meta);button.onclick=()=>{selected=c.id;document.body.classList.add('thread-open');render()};list.append(button)}if(!items.length){const p=document.createElement('p');p.className='empty-state';p.textContent=filter==='open'?'No open conversations yet.':'No resolved conversations.';list.append(p)}}
-function render(){const c=current(),log=$('.messages');log.replaceChildren();renderList();if(team){$('#conversation-title').textContent=c?.name||'Select a conversation';$('#conversation-status').textContent=c?`${c.status==='resolved'?'Resolved':'Open'} · Preview conversation`:'Start a chat in the customer preview';$('#resolve').disabled=!c;$('#resolve').textContent=c?.status==='resolved'?'Reopen':'Mark resolved'}else $('#conversation-status').textContent=c.status==='resolved'?'Conversation resolved':c.messages.length?(c.messages.at(-1).role==='team'?'Our team has replied':'Awaiting a team reply'):'A conversation with our team';
-if(!c||!c.messages.length){log.innerHTML=`<div class="welcome"><div class="welcome-icon">${icon}</div><h2>${team?'Every conversation<br>starts here.':'Hi there.<br>How can we help?'}</h2><p>${team?'Customer chats will appear in this inbox. Open the customer preview to try replying as your team.':'Tell us what you need help with. Our team can help with tracking, delivery updates, or a shipment issue.'}</p>${team?'':'<div class="suggestions"><button data-topic="I’d like help tracking my shipment.">Track a shipment</button><button data-topic="I have a question about my delivery.">Delivery update</button><button data-topic="I need help with a shipment issue.">Something else</button></div>'}</div>`}
-else{const day=document.createElement('div');day.className='day-label';day.textContent='Today';log.append(day);for(const m of c.messages){const item=document.createElement('div');item.className='message'+((team?m.role==='team':m.role==='customer')?' own':'');const label=document.createElement('span');label.className='message-label';label.textContent=m.role==='team'?'Northbridge team':team?c.name:'You';const bubble=document.createElement('div');bubble.className='bubble';bubble.textContent=m.text;const time=document.createElement('span');time.className='time';time.textContent=new Date(m.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});item.append(label,bubble,time);log.append(item)}if(c.status==='resolved'){const banner=document.createElement('div');banner.className='resolved-box';banner.innerHTML=team?'<strong>Conversation resolved</strong>You can reopen this chat at any time.':'<strong>All sorted?</strong>Keep this conversation so you can return to it later.<br><button data-account="signup">Save with email & password</button>';log.append(banner)}else if(!team&&c.messages.at(-1)?.role==='customer'){const note=document.createElement('p');note.className='system-message';note.textContent='Your message is in the preview inbox. Waiting for a team reply.';log.append(note)}}
-$('#message-input').disabled=team&&!c;updateSend();log.scrollTop=log.scrollHeight;}
-function updateSend(){$('.send-button').disabled=!$('#message-input').value.trim()||(team&&!current())}
-function send(){const input=$('#message-input'),text=input.value.trim(),c=current();if(!text||!c)return;const message={id:crypto.randomUUID(),role:team?'team':'customer',text,at:Date.now()};c.messages.push(message);c.status='open';input.value='';input.style.height='';if(team)notify({type:'reply',id:c.id,message});else notify({type:'conversation',conversation:c});render();input.focus()}
-$('.composer').addEventListener('submit',e=>{e.preventDefault();send()});$('#message-input').addEventListener('input',()=>{updateSend();$('#message-input').style.height='auto';$('#message-input').style.height=Math.min($('#message-input').scrollHeight,130)+'px'});$('#message-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
-function showAccount(mode){const signup=mode==='signup',panel=$('.account-overlay');panel.hidden=false;panel.innerHTML=`<button class="account-back">‹ Back to conversation</button><div class="welcome-icon">${icon}</div><h2>${signup?'Keep your conversation.':'Welcome back.'}</h2><p>${signup?'Save your chat and come back whenever you need us. Just an email and a password.':'Sign in to return to your conversations with our team.'}</p><form class="account-form"><label for="account-email">Email address<input id="account-email" type="email" autocomplete="email" placeholder="you@example.com" required maxlength="254"></label><label for="account-password">Password<div class="password-row"><input id="account-password" aria-label="Password" type="password" autocomplete="${signup?'new-password':'current-password'}" minlength="${signup?8:1}" maxlength="128" placeholder="${signup?'At least 8 characters':'Your password'}" required><button class="password-toggle" type="button" aria-label="Show password">Show</button></div></label><button class="primary-btn" type="submit">${signup?'Create account & save chat':'Sign in'}</button><p class="account-hint">Preview only. Accounts will work when Supabase is connected. Passwords are never stored in this demo.</p><p class="account-feedback" role="status" hidden></p></form><div class="account-switch">${signup?'Already have an account?':'New here?'} <button data-account="${signup?'signin':'signup'}">${signup?'Sign in':'Create an account'}</button></div>`;$('#account-email').focus();$('.account-form').addEventListener('submit',e=>{e.preventDefault();$('#account-password').value='';const feedback=$('.account-feedback');feedback.hidden=false;feedback.textContent=signup?'Signup preview complete. Your conversation is still open; account creation and saving will be enabled with Supabase.':'Sign-in preview complete. Authentication will be enabled with Supabase.'});}
-document.addEventListener('click',e=>{const topic=e.target.closest('[data-topic]');if(topic){$('#message-input').value=topic.dataset.topic;updateSend();$('#message-input').focus()}const account=e.target.closest('[data-account]');if(account)showAccount(account.dataset.account);if(e.target.closest('.account-back')){$('.account-overlay').replaceChildren();$('.account-overlay').hidden=true;$('#message-input').focus()}if(e.target.closest('.password-toggle')){const input=$('#account-password'),show=input.type==='password';input.type=show?'text':'password';$('.password-toggle').textContent=show?'Hide':'Show';$('.password-toggle').setAttribute('aria-label',show?'Hide password':'Show password')}});
-if(team){$('#resolve').onclick=()=>{const c=current();if(!c)return;c.status=c.status==='resolved'?'open':'resolved';notify({type:'status',id:c.id,status:c.status});render()};$('.mobile-list-back').onclick=()=>document.body.classList.remove('thread-open');$('.inbox-search').addEventListener('input',renderList);document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x===b));renderList()})}
-if(channel){channel.onmessage=({data})=>{if(data.type==='hello'&&!team){notify({type:'conversation',conversation:guest});return}if(team&&data.type==='conversation'){const c=data.conversation;if(!c?.id||!Array.isArray(c.messages))return;conversations.set(c.id,c);if(!current())selected=c.id;render()}if(!team&&data.id===ownId){if(data.type==='reply'&&!guest.messages.some(m=>m.id===data.message.id)){guest.messages.push(data.message);guest.status='open';render();notify({type:'conversation',conversation:guest})}if(data.type==='status'){guest.status=data.status;render();notify({type:'conversation',conversation:guest})}}};notify(team?{type:'hello'}:{type:'conversation',conversation:guest})}
-render();
-const requestedAccount=new URLSearchParams(location.search).get('account');if(['signup','signin'].includes(requestedAccount))showAccount(requestedAccount);
-window.addEventListener('message',e=>{if(!embedded||e.origin!==location.origin||e.source!==parent)return;if(e.data?.type==='open-account'&&['signup','signin'].includes(e.data.mode))showAccount(e.data.mode);if(e.data?.type==='compose-message'&&typeof e.data.text==='string'){$('.account-overlay').replaceChildren();$('.account-overlay').hidden=true;const input=$('#message-input');if(!input.value.trim())input.value=e.data.text.slice(0,4000);updateSend();input.focus()}});
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('.account-overlay').hidden){$('.account-overlay').replaceChildren();$('.account-overlay').hidden=true;$('#message-input').focus()}else if(embedded)parent.postMessage({type:'minimize-chat'},location.origin)});
+let chats=[],selected=null,ready=false,busy=false,polling=false,filter='open',lastSnapshot='',accountUser=null;
+let liveChannel,refreshPending=false,unread=0;
+const normalTitle=document.title;
+function clearUnread(){unread=0;document.title=normalTitle;}
+window.addEventListener('focus',clearUnread);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearUnread();sync()}});
+async function connectLive(){
+ if(liveChannel)await db.removeChannel(liveChannel);
+ const {data}=await db.auth.getSession();if(data.session)await db.realtime.setAuth(data.session.access_token);
+ liveChannel=db.channel('support-updates-'+crypto.randomUUID()).on('postgres_changes',{event:'INSERT',schema:'public',table:'support_messages'},payload=>{
+  if(payload.new.sender_id!==accountUser?.id){unread++;document.title='('+unread+') New message · '+normalTitle;if(embedded)parent.postMessage({type:'support-unread'},location.origin);}
+  sync();
+ }).on('postgres_changes',{event:'*',schema:'public',table:'support_conversations'},()=>sync()).on('system',{},payload=>{if(payload.status==='ok')sync()}).subscribe(status=>{if(status==='SUBSCRIBED')sync()});
+}
+$('#chat-app').innerHTML='<div class="masthead"><a class="wordmark" href="/" target="_top">NORTHBRIDGE</a><a class="back-link" href="/" target="_top">Back to website</a></div><div class="page-wrap"><div class="preview-bar"><span role="status">Connecting…</span><button id="logout" hidden>Sign out</button></div><div class="workspace"><aside class="sidebar"><div class="section-label">'+(team?'Team workspace':'Customer care')+'</div><h1>'+(team?'Inbox':'A little help.<br>A clearer journey.')+'</h1><p>'+(team?'Select a conversation to reply.':'Talk to our team about your shipment. No account needed to start.')+'</p>'+(team?'<input class="inbox-search" aria-label="Search conversations" placeholder="Search conversations"><div class="inbox-tabs"><button data-filter="open" class="active">Open</button><button data-filter="resolved">Resolved</button></div><div class="conversation-list"></div>':'')+'<div class="sidebar-bottom"><strong>Northbridge support</strong>People, here to help.</div></aside><section class="chat-pane" aria-label="Support conversation"><div class="conversation-head">'+(team?'<button class="mobile-list-back" aria-label="Back to inbox">‹</button>':'')+'<div class="avatar">N</div><div><h2 id="title">Northbridge support</h2><p id="status">A conversation with our team</p></div><div class="head-action">'+(team?'<button id="resolve" class="outline-btn" disabled>Mark resolved</button>':'<button class="outline-btn" data-account="signin">Sign in</button>')+'</div></div><div class="messages" role="log" aria-label="Messages" aria-live="polite"></div><div class="composer-area"><form class="composer"><textarea id="message-input" aria-label="Message" placeholder="Write your message…" rows="1" maxlength="4000" disabled></textarea><button class="send-button" aria-label="Send message" disabled>➤</button></form><div class="composer-help">Please avoid sharing passwords or payment details.</div></div><section class="account-overlay" aria-label="Account" hidden></section></section></div></div>';
+const current=()=>chats.find(c=>c.id===selected);
+const passwordButton=document.createElement('button');passwordButton.id='change-password';passwordButton.textContent='Change password';passwordButton.hidden=true;$('.preview-bar').append(passwordButton);
+passwordButton.onclick=()=>{
+ const panel=$('.account-overlay');panel.hidden=false;if(team)document.body.classList.add('thread-open');
+ panel.innerHTML='<button class="account-back">‹ Back to conversation</button><h2>Change password</h2><form class="account-form"><label>Current password<input id="current-password" type="password" autocomplete="current-password" required></label><label>New password<input id="new-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><button class="primary-btn">Update password</button><p class="account-feedback" role="status" hidden></p></form>';
+ $('.account-form').onsubmit=async e=>{e.preventDefault();const feedback=$('.account-feedback'),button=$('.primary-btn');button.disabled=true;feedback.hidden=false;
+ try{const auth=await db.auth.signInWithPassword({email:accountUser.email,password:$('#current-password').value});if(auth.error)throw auth.error;const result=await db.auth.updateUser({password:$('#new-password').value});if(result.error)throw result.error;$('#current-password').value='';$('#new-password').value='';feedback.textContent='Password updated.'}catch(error){feedback.textContent=error.message}finally{button.disabled=false}};
+};
+function notice(text){$('.preview-bar span').textContent=text}
+function updateSend(){$('.send-button').disabled=!ready||busy||!current()||!$('#message-input').value.trim()}
+function closeAccount(){if(team&&!ready)return;$('.account-overlay').hidden=true;$('.account-overlay').replaceChildren();$('#message-input').focus()}
+function render(){
+ const c=current(),log=$('.messages');log.replaceChildren();
+ $('#message-input').disabled=!ready||!c;updateSend();
+ $('#title').textContent=team?(c?.name||'Team inbox'):'Northbridge support';
+ $('#status').textContent=c?.status==='resolved'?'Conversation resolved':team?'Customer conversations':'A conversation with our team';
+ if(team){
+  $('#resolve').disabled=!ready||!c;$('#resolve').textContent=c?.status==='resolved'?'Reopen':'Mark resolved';
+  const list=$('.conversation-list');list.replaceChildren();const q=$('.inbox-search').value.toLowerCase();
+  for(const row of chats.filter(c=>c.status===filter&&c.name.toLowerCase().includes(q))){
+   const b=document.createElement('button');b.className='conversation-item'+(row.id===selected?' selected':'');
+   const name=document.createElement('strong');name.textContent=row.name;
+   const snippet=document.createElement('span');snippet.textContent=row.messages.at(-1)?.text||'New conversation';
+   b.append(name,snippet);b.onclick=()=>{selected=row.id;document.body.classList.add('thread-open');render()};list.append(b);
+  }
+  if(!list.children.length)list.textContent='No conversations here yet.';
+ }
+ if(!c?.messages.length)log.innerHTML='<div class="welcome"><div class="welcome-icon">N</div><h2>'+(team?'Your team inbox.':'Hi there.<br>How can we help?')+'</h2><p>'+(team?'Choose a customer conversation to get started.':'Tell us what you need help with. Our team can help with tracking, delivery updates or a shipment issue.')+'</p>'+(!team?'<div class="suggestions"><button data-topic="I’d like help tracking my shipment.">Track a shipment</button><button data-topic="I have a question about my delivery.">Delivery update</button><button data-topic="I need help with a shipment issue.">Something else</button></div>':'')+'</div>';
+ for(const m of c?.messages||[]){
+  const item=document.createElement('div');item.className='message'+((team?m.role==='team':m.role==='customer')?' own':'');
+  const label=document.createElement('span');label.className='message-label';label.textContent=m.role==='team'?'Northbridge team':team?c.name:'You';
+  const bubble=document.createElement('div');bubble.className='bubble';bubble.textContent=m.text;
+  const time=document.createElement('span');time.className='time';time.textContent=new Date(m.at).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  item.append(label,bubble,time);log.append(item);
+ }
+ if(c?.status==='resolved'){const box=document.createElement('div');box.className='resolved-box';box.innerHTML='<strong>Conversation resolved</strong>'+(accountUser?.is_anonymous?'<button data-account="signup">Save with email & password</button>':'Send a message to continue this conversation.');log.append(box)}
+ if(!team&&accountUser?.is_anonymous&&c?.messages.length&&c.status!=='resolved'){const save=document.createElement('button');save.className='outline-btn';save.dataset.account='signup';save.textContent='Save my conversation';log.append(save)}
+ log.scrollTop=log.scrollHeight;
+}
+async function sync(){
+ if(!ready)return;if(polling){refreshPending=true;return}polling=true;
+ try{const rows=await loadChats();const snapshot=JSON.stringify(rows);if(snapshot!==lastSnapshot){chats=rows;if(!current())selected=rows[0]?.id;lastSnapshot=snapshot;render()}notice('Connected · Messages are saved')}
+ catch(e){notice('Connection interrupted: '+e.message)}
+ finally{polling=false;if(refreshPending){refreshPending=false;sync()}}
+}
+async function initialize(){
+ ready=false;chats=[];selected=null;lastSnapshot='';render();
+ try{
+  accountUser=await user();
+  if(team){
+   if(!accountUser){notice('Staff sign-in required');showAccount('signin');return}
+   $('#logout').hidden=false;
+   if(!(await staff())){notice('Staff access required');showAccount('signin');return}
+  }else{const row=await ensureCustomer();selected=row.id;accountUser=await user()}
+  ready=true;$('#logout').hidden=!!accountUser?.is_anonymous;passwordButton.hidden=!!accountUser?.is_anonymous;
+  if(!team)document.querySelector('.head-action').hidden=!accountUser?.is_anonymous;
+  await sync();await connectLive();
+ }catch(e){notice('Unable to connect: '+e.message)}
+}
+async function send(){
+ const input=$('#message-input'),text=input.value.trim(),c=current();if(!ready||busy||!text||!c)return;
+ busy=true;updateSend();
+ try{const {error}=await db.from('support_messages').insert({id:crypto.randomUUID(),conversation_id:c.id,body:text});if(error)throw error;input.value='';await sync()}
+ catch(e){notice('Message not sent: '+e.message)}
+ finally{busy=false;updateSend();input.focus()}
+}
+function showAccount(mode){
+ if(team)document.body.classList.add('thread-open');
+ const signup=mode==='signup',panel=$('.account-overlay');panel.hidden=false;
+ panel.innerHTML='<button class="account-back">'+(team?'‹ Back to inbox':'‹ Back to conversation')+'</button><div class="welcome-icon">N</div><h2>'+(signup?'Keep your conversation.':team?'Staff sign in.':'Welcome back.')+'</h2><p>'+(signup?'Create an account with email and password to keep your chat.':'Sign in to open your saved conversations.')+'</p><form class="account-form"><label>Email address<input id="account-email" type="email" autocomplete="email" required maxlength="254"></label><label>Password<div class="password-row"><input id="account-password" aria-label="Password" type="password" autocomplete="'+(signup?'new-password':'current-password')+'" minlength="'+(signup?8:1)+'" maxlength="128" required><button type="button" class="password-toggle" aria-label="Show password">Show</button></div></label><button class="primary-btn">'+(signup?'Create account & save chat':'Sign in')+'</button><p class="account-hint">Passwords are handled by Supabase. Signing in opens that account’s saved chat.</p><p class="account-feedback" role="status" hidden></p></form><div class="account-switch">'+(signup?'Already have an account?':'New here?')+' <button data-account="'+(signup?'signin':'signup')+'">'+(signup?'Sign in':'Create an account')+'</button></div>';
+ $('#account-email').focus();
+ $('.account-form').onsubmit=async e=>{
+  e.preventDefault();const button=$('.primary-btn'),feedback=$('.account-feedback');button.disabled=true;feedback.hidden=false;feedback.textContent='Please wait…';
+  try{
+   const email=$('#account-email').value.trim(),password=$('#account-password').value;let result;
+   if(signup){const u=await user();result=u?.is_anonymous?await db.auth.updateUser({email,password}):await db.auth.signUp({email,password})}
+   else result=await db.auth.signInWithPassword({email,password});
+   $('#account-password').value='';if(result.error)throw result.error;
+   if(team&&!(await staff())){accountUser=await user();$('#logout').hidden=false;feedback.textContent='Account signed in. Staff access has not been enabled for this account yet.';return}
+   panel.hidden=true;panel.replaceChildren();await initialize();
+  }catch(error){feedback.textContent=error.message}
+  finally{if(button.isConnected)button.disabled=false}
+ };
+}
+document.addEventListener('click',e=>{
+ const account=e.target.closest('[data-account]');if(account)showAccount(account.dataset.account);
+ const topic=e.target.closest('[data-topic]');if(topic){$('#message-input').value=topic.dataset.topic;updateSend();$('#message-input').focus()}
+ if(e.target.closest('.account-back'))closeAccount();
+ if(e.target.closest('.password-toggle')){const p=$('#account-password');p.type=p.type==='password'?'text':'password';$('.password-toggle').textContent=p.type==='password'?'Show':'Hide'}
+ const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b===f));render()}
+});
+$('.composer').onsubmit=e=>{e.preventDefault();send()};
+$('#message-input').oninput=updateSend;
+$('#message-input').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}};
+$('#logout').onclick=async()=>{ready=false;await db.auth.signOut();location.reload()};
+if(team){
+ $('.inbox-search').oninput=render;
+ $('.mobile-list-back').onclick=()=>document.body.classList.remove('thread-open');
+ $('#resolve').onclick=async()=>{const c=current();if(!ready||!c)return;$('#resolve').disabled=true;const {error}=await db.from('support_conversations').update({status:c.status==='open'?'resolved':'open'}).eq('id',c.id);if(error){notice(error.message);$('#resolve').disabled=false}else await sync()};
+}
+window.addEventListener('message',e=>{
+ if(!embedded||e.source!==parent||e.origin!==location.origin)return;
+ if(e.data?.type==='open-account'&&['signup','signin'].includes(e.data.mode))showAccount(e.data.mode);
+ if(e.data?.type==='compose-message'&&typeof e.data.text==='string'){closeAccount();if(!$('#message-input').value.trim())$('#message-input').value=e.data.text.slice(0,4000);updateSend()}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('.account-overlay').hidden)closeAccount();else if(embedded)parent.postMessage({type:'minimize-chat'},location.origin)}});
+await initialize();
+const mode=new URLSearchParams(location.search).get('account');if(['signup','signin'].includes(mode))showAccount(mode);
+setInterval(()=>{if(!document.hidden)sync()},30000);
+

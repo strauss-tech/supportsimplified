@@ -1,48 +1,39 @@
-# Northbridge support
+# Northbridge support — local testing
 
-A focused shipment-support homepage and chat interface for an independent customer support team. This repository is a **UI prototype**, not a production support backend.
+The local website now uses the hosted Supabase project for real accounts and persistent chat. GitHub has not been updated.
 
-## Run locally
+## Run
 
-Requires Node.js 18+. No dependency installation is needed.
+Node.js 18+:
 
 ```sh
+npm install
 npm run dev
 ```
 
-Open http://127.0.0.1:3000. Run `npm run check` for JavaScript syntax checks.
+The build bundles the official Supabase client. `.env.local` supplies the publishable project configuration; it is excluded from Git.
 
-## Included
+- Homepage: http://127.0.0.1:3000/
+- Customer chat: http://127.0.0.1:3000/support
+- Staff inbox: http://127.0.0.1:3000/admin
 
-- Support homepage: one main chat action, three help topics, sign-in entry and a short FAQ.
-- `/support`: guest chat and optional email/password account screens.
-- `/admin`: team replies, search, open/resolved filters and resolve/reopen controls.
-- Responsive homepage chat widget with minimize/resume and unsent topic drafts. Existing drafts are preserved.
+Guests receive an anonymous Supabase session. Email/password signup converts the current guest account and keeps its conversation. Sign-in opens the signed-in account's conversation; existing guest chats are not merged into another account by email. Email confirmation is disabled as requested.
 
-For the chat demo, open the customer and inbox pages in separate tabs in the same browser and on the same origin. BroadcastChannel passes messages between these tabs. Messages live in memory and disappear when the customer page reloads. Account forms do not create users or save passwords. The team inbox is unrestricted because it contains only preview data; it must be protected before live data is connected.
+The staff inbox requires a signed-in account whose user ID exists in `support_staff`. Customer and staff sessions use separate browser storage keys so both can be tested in one browser. Customers cannot grant themselves staff access. Staff membership is assigned through authorized project administration, never automatically from an unverified email.
 
-## Supabase configuration
+Chat messages and status refresh every 2.5 seconds while the tab is visible. This initial version keeps one conversation per customer. Tracklify is not connected. Rate limiting, recovery-email delivery, larger inbox pagination and deployment hardening remain future work before public launch.
 
-Copy `.env.example` to `.env.local` and provide the project URL and publishable key. The supplied project configuration is stored locally and ignored by Git. The static frontend does not consume it or connect to customer tables yet.
+The initial admin credentials are in `.admin-setup.txt`, ignored by Git and not served by the web server. Use Change password after signing in. The database stores no plaintext passwords; Supabase Auth handles passwords and sessions.
+
+## Database and checks
+
+The versioned migration in `supabase/migrations/` installs conversation/message tables, Row Level Security, server-derived sender identities and staff membership checks. Local configuration is linked to the supplied hosted project. Do not reset that database.
 
 ```sh
+npm run check
 node scripts/check-supabase.mjs
 ```
 
-This read-only check reports reachability and public authentication settings without creating users or querying customer tables. On 2026-12-10 the supplied project was reachable, email signup was enabled, email confirmation was required, and anonymous sign-in was disabled. A publishable key does not grant database migration or authentication-settings administration.
+`scripts/test-chat.mjs` creates disposable users and checks guest conversion, login, message persistence and customer isolation. `scripts/test-admin.mjs` uses the ignored initial admin credentials to check replies and status updates against those test conversations. Clean up only the recorded disposable users after a test run.
 
-Production signup is intended to use email/password without email confirmation, as requested. Configure that alongside guest sessions and reviewed access policies when adding real auth. See [Supabase API keys](https://supabase.com/docs/guides/api/api-keys) and [password authentication](https://supabase.com/docs/guides/auth/passwords).
-
-## Tracklify
-
-Tracklify remains the shipment data source; Northbridge owns support conversations. There is no Tracklify API yet. The [integration design](docs/tracklify-integration.md) specifies the intended API boundary, authorization, ownership and validation checks. No simulated tracking response is presented as live data.
-
-## Files
-
-- `index.html`, `styles.css`, `app.js`: support homepage.
-- `support.html`, `inbox.html`, `chat.js`, `chat.css`: customer and team previews.
-- `support-widget.js`: embedded chat and homepage entry points.
-- `server.mjs`: loopback-only static development server with an explicit public-file allowlist.
-- `scripts/check-supabase.mjs`: read-only Supabase connection check.
-
-The visual direction retains the blue palette and Nunito Sans typography of the initial reference review. Unused reference photographs remain local and are excluded from Git; the current homepage uses no reference photographs. Nunito Sans is licensed under the SIL Open Font License; see `assets/OFL.txt`. Northbridge does not represent an affiliation with Brink's.
+The public server uses an explicit file allowlist. Supabase credentials with administrative privileges are never shipped to the browser. Nunito Sans is distributed under `assets/OFL.txt`. Reference photographs are retained from the requested Brink's-inspired shell; replace or license reference imagery before public publication. Northbridge is not affiliated with Brink's.

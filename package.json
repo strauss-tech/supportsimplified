@@ -3,5 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "node server.mjs", "start": "node server.mjs", "check": "node --check app.js && node --check chat.js && node --check support-widget.js && node --check server.mjs && node --check scripts/check-supabase.mjs" }
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && node server.mjs",
+    "start": "npm run build && node server.mjs",
+    "check": "node --check app.js && node --check chat.js && node --check support-widget.js && node --check server.mjs && node --check scripts/check-supabase.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
 }

@@ -1,0 +1,23 @@
+import { createClient } from '@supabase/supabase-js';
+import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+const config=await fetch('http://127.0.0.1:3000/config.json').then(r=>r.json());
+const client=()=>createClient(config.url,config.key,{auth:{persistSession:false,autoRefreshToken:false}});
+const a=client(),b=client();
+const ids=[];
+async function guest(c){const {data,error}=await c.auth.signInAnonymously();assert.ifError(error);ids.push(data.user.id);await writeFile('.test-users.json',JSON.stringify(ids));return data.user;}
+const ua=await guest(a),ub=await guest(b);
+const {data:conv,error:ce}=await a.from('support_conversations').insert({customer_id:ua.id}).select().single();assert.ifError(ce);
+const messageId=crypto.randomUUID();
+const {error:me}=await a.from('support_messages').insert({id:messageId,conversation_id:conv.id,body:'Integration test: persisted message',role:'team',sender_id:ub.id});assert.ifError(me);
+const read=await a.from('support_messages').select('*').eq('id',messageId);assert.ifError(read.error);assert.equal(read.data[0].role,'customer');assert.equal(read.data[0].sender_id,ua.id);
+const blockedRead=await b.from('support_messages').select('*').eq('conversation_id',conv.id);assert.ifError(blockedRead.error);assert.equal(blockedRead.data.length,0);
+const blockedWrite=await b.from('support_messages').insert({conversation_id:conv.id,body:'Unauthorized'});assert.ok(blockedWrite.error);
+const blockedRole=await b.from('support_staff').insert({user_id:ub.id});assert.ok(blockedRole.error);
+const blockedStatus=await b.from('support_conversations').update({status:'resolved'}).eq('id',conv.id).select();assert.equal(blockedStatus.data?.length||0,0);
+const email='northbridge-test-'+crypto.randomUUID()+'@example.com',password=crypto.randomUUID()+'Aa1!';
+const upgraded=await a.auth.updateUser({email,password});assert.ifError(upgraded.error);assert.equal(upgraded.data.user.id,ua.id);assert.equal(upgraded.data.user.is_anonymous,false);
+const fresh=client();const signed=await fresh.auth.signInWithPassword({email,password});assert.ifError(signed.error);
+const saved=await fresh.from('support_messages').select('*').eq('conversation_id',conv.id);assert.ifError(saved.error);assert.equal(saved.data.length,1);
+await a.auth.signOut();await b.auth.signOut();await fresh.auth.signOut();
+console.log('PASS: guest chat, persistent messages, guest-to-account signup, password login, customer isolation, sender-role enforcement, staff escalation denied.');
