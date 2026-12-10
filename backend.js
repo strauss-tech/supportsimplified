@@ -4,6 +4,7 @@ export const team = document.body.dataset.view === 'team';
 export const db = createClient(config.url, config.key, { auth: { storageKey: team ? 'northbridge-staff' : 'northbridge-customer' } });
 export async function user() { const {data,error}=await db.auth.getUser(); if(error) return null; return data.user; }
 export async function staff() { const {data,error}=await db.rpc('is_support_staff'); if(error) throw error; return data===true; }
+export async function admin() { const {data,error}=await db.rpc('is_support_admin'); if(error) throw error; return data===true; }
 export async function ensureCustomer() {
   let u=await user();
   if(!u) { const {data,error}=await db.auth.signInAnonymously(); if(error)throw error; u=data.user; }

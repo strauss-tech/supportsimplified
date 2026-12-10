@@ -1,4 +1,4 @@
-import { db, user, staff, ensureCustomer, loadChats } from './backend.js';
+import { db, user, staff, admin, ensureCustomer, loadChats } from './backend.js';
 const $=s=>document.querySelector(s), team=document.body.dataset.view==='team';
 const embedded=new URLSearchParams(location.search).has('widget');
 document.body.classList.toggle('widget',embedded);document.body.classList.toggle('team',team);
@@ -30,6 +30,8 @@ function updateSend(){$('.send-button').disabled=!ready||busy||!current()||!$('#
 function closeAccount(){if(team&&!ready)return;$('.account-overlay').hidden=true;$('.account-overlay').replaceChildren();$('#message-input').focus()}
 function render(){
  const c=current(),log=$('.messages');log.replaceChildren();
+ const previousScrollTop=log.scrollTop,previousScrollHeight=log.scrollHeight;
+ const wasAtBottom=previousScrollHeight-previousScrollTop-log.clientHeight<48;
  $('#message-input').disabled=!ready||!c;updateSend();
  $('#title').textContent=team?(c?.name||'Team inbox'):'Northbridge support';
  $('#status').textContent=c?.status==='resolved'?'Conversation resolved':team?'Customer conversations':'A conversation with our team';
@@ -54,7 +56,7 @@ function render(){
  }
  if(c?.status==='resolved'){const box=document.createElement('div');box.className='resolved-box';box.innerHTML='<strong>Conversation resolved</strong>'+(accountUser?.is_anonymous?'<button data-account="signup">Save with email & password</button>':'Send a message to continue this conversation.');log.append(box)}
  if(!team&&accountUser?.is_anonymous&&c?.messages.length&&c.status!=='resolved'){const save=document.createElement('button');save.className='outline-btn';save.dataset.account='signup';save.textContent='Save my conversation';log.append(save)}
- log.scrollTop=log.scrollHeight;
+ log.scrollTop=wasAtBottom?log.scrollHeight:previousScrollTop+(log.scrollHeight-previousScrollHeight);
 }
 async function sync(){
  if(!ready)return;if(polling){refreshPending=true;return}polling=true;
@@ -73,7 +75,7 @@ async function initialize(){
   }else{const row=await ensureCustomer();selected=row.id;accountUser=await user()}
   ready=true;$('#logout').hidden=!!accountUser?.is_anonymous;passwordButton.hidden=!!accountUser?.is_anonymous;
   if(!team)document.querySelector('.head-action').hidden=!accountUser?.is_anonymous;
-  if(team){const {installAdminSettings}=await import('./admin-settings.js');installAdminSettings()}
+  if(team&&await admin()){const {installAdminSettings}=await import('./admin-settings.js');installAdminSettings()}
   await sync();await connectLive();
   if(accountUser?.user_metadata?.temporary_password)notice('Your account uses a temporary password. Choose Change password to set your own.');
  }catch(e){notice('Unable to connect: '+e.message)}
@@ -128,4 +130,3 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('.account-ove
 await initialize();
 const mode=new URLSearchParams(location.search).get('account');if(['signup','signin'].includes(mode))showAccount(mode);
 setInterval(()=>{if(!document.hidden)sync()},2500);
-

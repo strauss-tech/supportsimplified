@@ -2,9 +2,9 @@
 
 ## Admin management
 
-Signed-in staff have an **Admin settings** button for automatic acknowledgement text, notification recipient settings and creating customer accounts with unique one-time-displayed temporary passwords. Customers can change their password after signing in. Automatic replies are labelled and sent once per new/reopened conversation, including when staff are offline. Customer accounts cannot change these settings or create other accounts.
+Admins can create manager accounts with one-time-displayed temporary passwords. Managers can manage chats but cannot change admin settings or create accounts. Admins can choose which manager email addresses receive notifications. The inbox and settings adapt to mobile, tablet and desktop viewports. Customers can change their password after signing in. Automatic replies are labelled and sent once per new/reopened conversation, including when staff are offline.
 
-Email delivery requires configuring a sender mailbox; see [email setup](docs/email-setup.md). The recipient is editable independently of the sender. SMTP credentials remain in Supabase Edge secrets, not GitHub or Hostinger browser assets.
+Email delivery requires configuring a sender mailbox; see [email setup](docs/email-setup.md). Admins can enable notifications globally and select manager recipients individually. SMTP credentials remain in Supabase Edge secrets, not GitHub or Hostinger browser assets.
 
 ## Hostinger GitHub deployment
 
@@ -40,6 +40,8 @@ The initial admin credentials are in `.admin-setup.txt`, ignored by Git and not 
 ## Database and checks
 
 The versioned migration in `supabase/migrations/` installs conversation/message tables, Row Level Security, server-derived sender identities and staff membership checks. Local configuration is linked to the supplied hosted project. Do not reset that database.
+
+The latest manager-account migration promotes existing staff to admins, allows admins to create chat-only managers and restricts administrative settings to admins. Apply new migrations to the hosted Supabase project before deploying the matching application and Edge Functions.
 
 ```sh
 npm run check
