@@ -18,6 +18,7 @@ const blockedStatus=await b.from('support_conversations').update({status:'resolv
 const email='northbridge-test-'+crypto.randomUUID()+'@example.com',password=crypto.randomUUID()+'Aa1!';
 const upgraded=await a.auth.updateUser({email,password});assert.ifError(upgraded.error);assert.equal(upgraded.data.user.id,ua.id);assert.equal(upgraded.data.user.is_anonymous,false);
 const fresh=client();const signed=await fresh.auth.signInWithPassword({email,password});assert.ifError(signed.error);
-const saved=await fresh.from('support_messages').select('*').eq('conversation_id',conv.id);assert.ifError(saved.error);assert.equal(saved.data.length,1);
+const saved=await fresh.from('support_messages').select('*').eq('conversation_id',conv.id);assert.ifError(saved.error);assert.ok(saved.data.some(m=>m.role==='customer'));assert.ok(saved.data.filter(m=>m.role==='automation').length<=1);
 await a.auth.signOut();await b.auth.signOut();await fresh.auth.signOut();
+assert.ok(ids.every(id=>/^[0-9a-f-]{36}$/.test(id)));await writeFile('.test-cleanup.sql','begin; delete from public.support_conversations where customer_id in ('+ids.map(id=>"'"+id+"'").join(',')+'); delete from auth.users where id in ('+ids.map(id=>"'"+id+"'").join(',')+'); commit;\n');
 console.log('PASS: guest chat, persistent messages, guest-to-account signup, password login, customer isolation, sender-role enforcement, staff escalation denied.');

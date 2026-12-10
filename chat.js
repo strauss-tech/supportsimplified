@@ -23,7 +23,7 @@ passwordButton.onclick=()=>{
  const panel=$('.account-overlay');panel.hidden=false;if(team)document.body.classList.add('thread-open');
  panel.innerHTML='<button class="account-back">‹ Back to conversation</button><h2>Change password</h2><form class="account-form"><label>Current password<input id="current-password" type="password" autocomplete="current-password" required></label><label>New password<input id="new-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><button class="primary-btn">Update password</button><p class="account-feedback" role="status" hidden></p></form>';
  $('.account-form').onsubmit=async e=>{e.preventDefault();const feedback=$('.account-feedback'),button=$('.primary-btn');button.disabled=true;feedback.hidden=false;
- try{const auth=await db.auth.signInWithPassword({email:accountUser.email,password:$('#current-password').value});if(auth.error)throw auth.error;const result=await db.auth.updateUser({password:$('#new-password').value});if(result.error)throw result.error;$('#current-password').value='';$('#new-password').value='';feedback.textContent='Password updated.'}catch(error){feedback.textContent=error.message}finally{button.disabled=false}};
+ try{const auth=await db.auth.signInWithPassword({email:accountUser.email,password:$('#current-password').value});if(auth.error)throw auth.error;const result=await db.auth.updateUser({password:$('#new-password').value,data:{temporary_password:false}});if(result.error)throw result.error;$('#current-password').value='';$('#new-password').value='';feedback.textContent='Password updated.'}catch(error){feedback.textContent=error.message}finally{button.disabled=false}};
 };
 function notice(text){$('.preview-bar span').textContent=text}
 function updateSend(){$('.send-button').disabled=!ready||busy||!current()||!$('#message-input').value.trim()}
@@ -47,7 +47,7 @@ function render(){
  if(!c?.messages.length)log.innerHTML='<div class="welcome"><div class="welcome-icon">N</div><h2>'+(team?'Your team inbox.':'Hi there.<br>How can we help?')+'</h2><p>'+(team?'Choose a customer conversation to get started.':'Tell us what you need help with. Our team can help with tracking, delivery updates or a shipment issue.')+'</p>'+(!team?'<div class="suggestions"><button data-topic="I’d like help tracking my shipment.">Track a shipment</button><button data-topic="I have a question about my delivery.">Delivery update</button><button data-topic="I need help with a shipment issue.">Something else</button></div>':'')+'</div>';
  for(const m of c?.messages||[]){
   const item=document.createElement('div');item.className='message'+((team?m.role==='team':m.role==='customer')?' own':'');
-  const label=document.createElement('span');label.className='message-label';label.textContent=m.role==='team'?'Northbridge team':team?c.name:'You';
+  const label=document.createElement('span');label.className='message-label';label.textContent=m.role==='automation'?'Northbridge · Automatic reply':m.role==='team'?'Northbridge team':team?c.name:'You';
   const bubble=document.createElement('div');bubble.className='bubble';bubble.textContent=m.text;
   const time=document.createElement('span');time.className='time';time.textContent=new Date(m.at).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
   item.append(label,bubble,time);log.append(item);
@@ -73,7 +73,9 @@ async function initialize(){
   }else{const row=await ensureCustomer();selected=row.id;accountUser=await user()}
   ready=true;$('#logout').hidden=!!accountUser?.is_anonymous;passwordButton.hidden=!!accountUser?.is_anonymous;
   if(!team)document.querySelector('.head-action').hidden=!accountUser?.is_anonymous;
+  if(team){const {installAdminSettings}=await import('./admin-settings.js');installAdminSettings()}
   await sync();await connectLive();
+  if(accountUser?.user_metadata?.temporary_password)notice('Your account uses a temporary password. Choose Change password to set your own.');
  }catch(e){notice('Unable to connect: '+e.message)}
 }
 async function send(){
@@ -125,5 +127,5 @@ window.addEventListener('message',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('.account-overlay').hidden)closeAccount();else if(embedded)parent.postMessage({type:'minimize-chat'},location.origin)}});
 await initialize();
 const mode=new URLSearchParams(location.search).get('account');if(['signup','signin'].includes(mode))showAccount(mode);
-setInterval(()=>{if(!document.hidden)sync()},30000);
+setInterval(()=>{if(!document.hidden)sync()},2500);
 

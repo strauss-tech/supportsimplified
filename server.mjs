@@ -21,7 +21,7 @@ const server = http.createServer(async (req, res) => {
     if (redirects[pathname]) { res.writeHead(308, { Location: redirects[pathname] + url.search }); res.end(); return; }
     const routes = { '/support': '/support.html', '/admin': '/inbox.html' };
     pathname = routes[pathname] || pathname;
-    const publicFiles = ['/', '/index.html', '/support.html', '/inbox.html', '/styles.css', '/chat.css', '/app.js', '/chat.js', '/support-widget.js', '/assets/supabase.js', '/backend.js'];
+    const publicFiles = ['/', '/index.html', '/support.html', '/inbox.html', '/styles.css', '/chat.css', '/app.js', '/chat.js', '/support-widget.js', '/assets/supabase.js', '/backend.js', '/admin-settings.js'];
     if (!publicFiles.includes(pathname) && !/^\/assets\/[a-zA-Z0-9._-]+\.(jpg|webp|svg|woff2)$/.test(pathname)) { res.writeHead(404); res.end('Not found'); return; }
     const file = resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
     if (!file.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }

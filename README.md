@@ -1,5 +1,11 @@
 # Northbridge support — local testing
 
+## Admin management
+
+Signed-in staff have an **Admin settings** button for automatic acknowledgement text, notification recipient settings and creating customer accounts with unique one-time-displayed temporary passwords. Customers can change their password after signing in. Automatic replies are labelled and sent once per new/reopened conversation, including when staff are offline. Customer accounts cannot change these settings or create other accounts.
+
+Email delivery requires configuring a sender mailbox; see [email setup](docs/email-setup.md). The recipient is editable independently of the sender. SMTP credentials remain in Supabase Edge secrets, not GitHub or Hostinger browser assets.
+
 ## Hostinger GitHub deployment
 
 Use build command `npm run build`, start command `npm start`, and project root `.`. The server uses Hostinger's `PORT` and binds to `0.0.0.0`. Startup does not need build dependencies or `.env.local`.
