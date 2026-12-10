@@ -1,0 +1,21 @@
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+coverage/
+*.log
+.DS_Store
+.codex/
+.agents/
+# Unused photographs from the earlier local reference review.
+assets/atm.jpg
+assets/cash-access.webp
+assets/fuel.jpg
+assets/hero-retail.webp
+assets/hero-store.webp
+assets/hero-tablet.webp
+assets/phone.webp
+assets/port.jpg
+assets/retail.jpg
+assets/warehouse.jpg
