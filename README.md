@@ -15,8 +15,8 @@ Open http://127.0.0.1:3000. Run `npm run check` for JavaScript syntax checks.
 ## Included
 
 - Support homepage: one main chat action, three help topics, sign-in entry and a short FAQ.
-- `/support.html`: guest chat and optional email/password account screens.
-- `/inbox.html`: team replies, search, open/resolved filters and resolve/reopen controls.
+- `/support`: guest chat and optional email/password account screens.
+- `/admin`: team replies, search, open/resolved filters and resolve/reopen controls.
 - Responsive homepage chat widget with minimize/resume and unsent topic drafts. Existing drafts are preserved.
 
 For the chat demo, open the customer and inbox pages in separate tabs in the same browser and on the same origin. BroadcastChannel passes messages between these tabs. Messages live in memory and disappear when the customer page reloads. Account forms do not create users or save passwords. The team inbox is unrestricted because it contains only preview data; it must be protected before live data is connected.
