@@ -15,3 +15,12 @@ html,body{min-height:100%;height:100%;height:100dvh}
 .account-overlay{min-height:0;padding-bottom:max(38px,env(safe-area-inset-bottom))}
 @media(max-width:760px){.page-wrap{height:calc(100dvh - 60px);min-height:0}.workspace,.team.thread-open .workspace{height:auto;min-height:0;flex:1 1 auto}.team .sidebar{min-height:0}.team .conversation-list{flex:1 0 120px;min-height:0}.team.thread-open .chat-pane{min-height:0}.account-overlay{padding-bottom:max(27px,env(safe-area-inset-bottom))}}
 @media(max-height:520px) and (min-width:761px){.workspace{height:calc(100dvh - 140px);min-height:0}}
+ .tracking-toggle{margin-top:10px;font-size:12px}
+ .tracking-form{display:grid;grid-template-columns:1fr 1.4fr 1.8fr auto;gap:8px;margin-top:10px}
+ .tracking-form input{min-width:0;border:1px solid #d8d9d5;border-radius:6px;padding:10px;font:inherit;font-size:12px}
+ .tracking-form .primary-btn{white-space:nowrap}
+ .tracking-card{display:grid;gap:4px;border:1px solid #d6e1e1;border-radius:8px;background:#f5fafa;padding:10px;margin:-2px}
+ .tracking-card strong{font-size:13px;color:#123b3d}
+ .tracking-card span{font-size:12px;color:#526264}
+ .tracking-card a{font-size:12px;color:#0d666b;font-weight:600;margin-top:4px}
+ @media(max-width:700px){.tracking-form{grid-template-columns:1fr}.tracking-form .primary-btn{width:100%}}
