@@ -85,8 +85,9 @@ async function send(tracking=null){
  const input=$('#message-input'),text=tracking?.text||input.value.trim(),c=current();if(!ready||busy||!text||!c)return;
  busy=true;updateSend();
  try{const {error}=await db.from('support_messages').insert({id:crypto.randomUUID(),conversation_id:c.id,body:text,tracking_number:tracking?.number||null,tracking_update:tracking?.update||null,tracking_url:tracking?.url||null});if(error)throw error;input.value='';await sync()}
- catch(e){notice('Message not sent: '+e.message)}
+ catch(e){notice('Message not sent: '+e.message);return false}
  finally{busy=false;updateSend();input.focus()}
+ return true
 }
 function showAccount(mode){
  if(team)document.body.classList.add('thread-open');
@@ -116,7 +117,7 @@ document.addEventListener('click',e=>{
 $('.composer').onsubmit=e=>{e.preventDefault();send()};
 $('#message-input').oninput=updateSend;
 $('#message-input').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}};
-if(team){const toggle=$('#tracking-toggle'),form=$('#tracking-form');toggle.onclick=()=>{form.hidden=!form.hidden;if(!form.hidden)$('#tracking-number').focus()};form.onsubmit=e=>{e.preventDefault();const number=$('#tracking-number').value.trim(),update=$('#tracking-status').value.trim(),url='https://tracklify.live/track/'+encodeURIComponent(number);send({text:'Tracking update for '+number,number,update,url});form.reset();form.hidden=true}}
+if(team){const toggle=$('#tracking-toggle'),form=$('#tracking-form');toggle.onclick=()=>{form.hidden=!form.hidden;if(!form.hidden)$('#tracking-number').focus()};form.onsubmit=async e=>{e.preventDefault();const number=$('#tracking-number').value.trim(),update=$('#tracking-status').value.trim(),url='https://tracklify.live/track/'+encodeURIComponent(number),button=form.querySelector('button[type="submit"]');button.disabled=true;const sent=await send({text:'Tracking update for '+number,number,update,url});if(sent){form.reset();form.hidden=true;notice('Tracking update shared · Messages are saved')}button.disabled=false}}
 $('#logout').onclick=async()=>{ready=false;await db.auth.signOut();location.reload()};
 if(team){
  $('.inbox-search').oninput=render;
