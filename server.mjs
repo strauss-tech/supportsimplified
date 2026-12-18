@@ -17,6 +17,13 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     let pathname = decodeURIComponent(url.pathname);
     if (pathname === '/config.json') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(config)); return; }
+    if (pathname === '/tracklify-status') {
+      const tracking = (url.searchParams.get('number') || '').trim().toUpperCase();
+      if (!/^TKL[0-9A-F]{32}$/.test(tracking)) { res.writeHead(400, {'Content-Type':'application/json'}); res.end(JSON.stringify({error:'Invalid tracking number'})); return; }
+      const upstream = await fetch('https://tracklify.live/api/tracking?number=' + encodeURIComponent(tracking), {headers:{Accept:'application/json'}});
+      const body = await upstream.text();
+      res.writeHead(upstream.status, {'Content-Type':'application/json', 'Cache-Control':'no-store'}); res.end(body); return;
+    }
     const redirects = { '/index.html': '/', '/support.html': '/support', '/inbox.html': '/admin', '/support/': '/support', '/admin/': '/admin' };
     if (redirects[pathname]) { res.writeHead(308, { Location: redirects[pathname] + url.search }); res.end(); return; }
     const routes = { '/support': '/support.html', '/admin': '/inbox.html' };
